@@ -1,11 +1,11 @@
 import unittest
 from click.testing import CliRunner
 from pathlib import Path
-from . import TREC_25_DATA
+from . import TEST_DATA
 from autojudge_evaluate import main
 from tempfile import TemporaryDirectory
 
-EXAMPLE_LEADERBOARD = str((TREC_25_DATA / "spot-check-dataset" / "trec-leaderboard.txt").absolute())
+EXAMPLE_LEADERBOARD = str((TEST_DATA / "trec-leaderboard.txt").absolute())
 
 
 def run_cmd_on_main(cmd):

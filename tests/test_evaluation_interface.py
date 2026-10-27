@@ -3,11 +3,11 @@ from click.testing import CliRunner
 import click
 import json
 from pathlib import Path
-from . import TREC_25_DATA
+from . import TEST_DATA
 from autojudge_evaluate import main
 from tempfile import TemporaryDirectory
 
-EXAMPLE_LEADERBOARD = str((TREC_25_DATA / "spot-check-dataset" / "trec-leaderboard.txt").absolute())
+EXAMPLE_LEADERBOARD = str((TEST_DATA / "trec-leaderboard.txt").absolute())
 
 def evaluate_command(measure, truth=EXAMPLE_LEADERBOARD, inp=EXAMPLE_LEADERBOARD, eval_measure="Measure-01", correlation="kendall"):
     cmd = ["meta-evaluate", "--truth-leaderboard", truth, "--input", inp, "--truth-measure", measure, "--eval-measure", eval_measure or measure, "--truth-format", "tot", "--eval-format", "tot", "--correlation", correlation]
