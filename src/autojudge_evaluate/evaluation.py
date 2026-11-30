@@ -79,10 +79,10 @@ class LeaderboardEvaluator():
         on_missing: OnMissing = "error",
         truth_format: EvalResultFormat = "ir_measures",
         truth_has_header: bool = False,
-        truth_drop_aggregate: bool = False,
+        truth_drop_aggregate: bool | None = None,
         eval_format: EvalResultFormat = "ir_measures",
         eval_has_header: bool = False,
-        eval_drop_aggregate: bool = False,
+        eval_drop_aggregate: bool | None = None,
         correlation_methods: List[str] | None = None,
         topic_ids: set[str] | None = None,
         run_ids: set[str] | None = None,
@@ -252,19 +252,32 @@ class LeaderboardEvaluator():
         # =======================================================================
 
         # Step 1: Topic filtering / recompute (if needed)
-        needs_recompute = (
-            self.topic_ids is not None  # --topic-id or --only-shared-topics
-            or self.truth_drop_aggregate  # --recompute-aggregates for truth
-        )
+        # Change 11/6/2026 to override no recomputation
+        needs_recompute = False
+        if self.truth_drop_aggregate is not None:
+            needs_recompute = self.truth_drop_aggregate
+        elif self.topic_ids is not None:  # --topic-id or --only-shared-topics
+            needs_recompute = True
+        # needs_recompute = (
+        #     
+        #     or self.truth_drop_aggregate  # --recompute-aggregates for truth
+        # )
         if needs_recompute:
             truth_filtered = truth_raw.filter_topics_and_recompute(topic_ids=self.topic_ids)
         else:
             truth_filtered = truth_raw
 
-        needs_eval_recompute = (
-            self.topic_ids is not None
-            or self.eval_drop_aggregate  # --recompute-aggregates for eval
-        )
+
+        # Change 11/6/2026 to override no recomputation
+        needs_eval_recompute = False
+        if self.eval_drop_aggregate is not None:
+            needs_eval_recompute = self.eval_drop_aggregate
+        elif self.topic_ids is not None:  # --topic-id or --only-shared-topics
+            needs_eval_recompute = True
+        # needs_eval_recompute = (
+        #     self.topic_ids is not None
+        #     or self.eval_drop_aggregate  # --recompute-aggregates for eval
+        # )
         if needs_eval_recompute:
             eval_filtered = eval_raw.filter_topics_and_recompute(topic_ids=self.topic_ids)
         else:

@@ -73,12 +73,12 @@ def persist_output(df: pd.DataFrame, output: Path, out_format: str = "jsonl") ->
 )
 @click.option(
     "--truth-drop-aggregate/--no-truth-drop-aggregate",
-    default=False,
+    default=None,   # tri-state: None=unset, True=--…, False=--no-…
     help="Drop pre-existing aggregate rows from truth and recompute from per-topic data.",
 )
 @click.option(
     "--eval-drop-aggregate/--no-eval-drop-aggregate",
-    default=False,
+    default=None,   # tri-state: None=unset, True=--…, False=--no-…
     help="Drop pre-existing aggregate rows from eval and recompute from per-topic data.",
 )
 @click.option(
@@ -177,8 +177,8 @@ def meta_evaluate(
     truth_header: bool,
     eval_format: EvalResultFormat,
     eval_header: bool,
-    truth_drop_aggregate: bool,
-    eval_drop_aggregate: bool,
+    truth_drop_aggregate: bool | None,
+    eval_drop_aggregate: bool | None,
     on_missing: OnMissing,
     input: tuple,
     output: Path,
@@ -207,6 +207,23 @@ def meta_evaluate(
 
     if not all_inputs:
         raise click.ClickException("No input files specified. Use --input or positional arguments.")
+
+    # Expand directories. For the per-file leaderboard formats (ir_measures, tot,
+    # ranking, jsonl) each file is a separate judge, so a directory must fan out to
+    # one judge per file -- otherwise it is silently merged into a single
+    # leaderboard (a footgun). trec_eval is the exception: there a directory IS one
+    # leaderboard whose files are per-run, so it is left as a single input.
+    if eval_format != "trec_eval":
+        expanded: List[Path] = []
+        for p in all_inputs:
+            if p.is_dir():
+                files = sorted(f for f in p.iterdir() if f.is_file())
+                if not files:
+                    raise click.ClickException(f"No files in eval directory: {p}")
+                expanded.extend(files)
+            else:
+                expanded.append(p)
+        all_inputs = expanded
 
     # Detect headers interactively if not explicitly specified
     truth_has_header = detect_header_interactive(
@@ -374,9 +391,17 @@ def meta_evaluate(
     for c in all_inputs:
         result = te.evaluate(c)
 
+        # Judge label = the leaderboard's filename without its eval extension, i.e.
+        # the "<runtag>--<llm>" produced by materialize (not split for now).
+        judge = c.name
+        for suffix in (".eval.txt", ".eval.jsonl", ".txt", ".jsonl"):
+            if judge.endswith(suffix):
+                judge = judge[: -len(suffix)]
+                break
+
         for (truth_m, eval_m), metrics in result.items():
             tmp = {
-                "Judge": c.name.replace(".txt", ""),
+                "Judge": judge,
                 "TruthMeasure": truth_m,
                 "EvalMeasure": eval_m,
             }
